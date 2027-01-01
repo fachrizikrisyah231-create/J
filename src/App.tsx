@@ -22,6 +22,8 @@ const THINKING_TEASES = [
   'oke aku makin cemberut nih kalo masih mikir-mikir 😩✨',
 ];
 
+const BG_MUSIC_SRC = '/assets/aistudio/Olivia_Rodrigo___the_cure__Lyrics__a902b2bf.mp3';
+
 const PRIMARY_BTN =
   'inline-flex items-center justify-center min-h-[46px] px-7 py-2.5 rounded-full bg-gradient-to-b from-[#FCE58F] to-[#F6D365] border border-[#E6BF4D] text-[15px] font-bold text-[#61490F] shadow-[0_6px_16px_-6px_rgba(204,158,34,0.55),0_2px_0_rgba(220,178,58,0.55)] hover:from-[#FDE99D] hover:to-[#F9D972] active:translate-y-[1px] transition-all whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C99616]';
 
@@ -37,6 +39,8 @@ export default function App() {
   const [confetti, setConfetti] = useState<ConfettiPiece[]>([]);
   const pieceIdRef = useRef(0);
   const letterRef = useRef<HTMLDivElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const userMutedRef = useRef(false);
 
   const spawnBurst = useCallback(
     (originX: number, originY: number, count = 18, includePink = false) => {
@@ -97,17 +101,63 @@ export default function App() {
   );
 
   const toggleMusic = () => {
-    if (musicOn) {
-      musicBox.stop();
-      setMusicOn(false);
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (audio.paused) {
+      userMutedRef.current = false;
+      audio
+        .play()
+        .then(() => setMusicOn(true))
+        .catch(() => setMusicOn(false));
     } else {
-      const ok = musicBox.start();
-      if (ok) setMusicOn(true);
+      userMutedRef.current = true;
+      audio.pause();
+      setMusicOn(false);
     }
   };
 
   useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.volume = 0.6;
+    let disposed = false;
+
+    const removeUnlockListeners = () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+
+    const tryStartAudio = () => {
+      if (disposed || userMutedRef.current || !audio.paused) return;
+      audio
+        .play()
+        .then(() => {
+          if (!disposed) {
+            setMusicOn(true);
+            removeUnlockListeners();
+          }
+        })
+        .catch(() => {
+          // Browser blocked autoplay until a user gesture occurs
+        });
+    };
+
+    const handleFirstInteraction = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-music-toggle="true"]')) return;
+      tryStartAudio();
+    };
+
+    tryStartAudio();
+    window.addEventListener('pointerdown', handleFirstInteraction);
+    window.addEventListener('keydown', handleFirstInteraction);
+
     return () => {
+      disposed = true;
+      removeUnlockListeners();
+      audio.pause();
       musicBox.stop();
     };
   }, []);
@@ -130,12 +180,23 @@ export default function App() {
       onClick={handleCanvasTap}
       className="relative min-h-[100dvh] w-full butter-canvas flex flex-col items-center justify-center px-4 py-14 sm:py-16 select-none overflow-hidden"
     >
+      <audio
+        ref={audioRef}
+        src={BG_MUSIC_SRC}
+        loop
+        preload="auto"
+        onPlay={() => setMusicOn(true)}
+        onPause={() => setMusicOn(false)}
+        className="hidden"
+      />
+
       <PastelBowBackground confetti={confetti} />
 
       {/* Minimal top-right controls (Music toggle + Edit) */}
       <div className="fixed top-4 right-4 z-30 flex items-center gap-2">
         <button
           type="button"
+          data-music-toggle="true"
           onClick={toggleMusic}
           aria-label={musicOn ? 'Matikan musik' : 'Nyalakan musik'}
           title={musicOn ? 'Matikan musik' : 'Nyalakan musik'}
