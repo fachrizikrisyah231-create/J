@@ -1,0 +1,6 @@
+{
+  "name": "Happy New Year Sayanggg",
+  "description": "Kartu ucapan interaktif tahun baru 2027 bernuansa kuning pastel lengkap dengan kunci tanggal spesial, maskot kuning lucu, pesan panjang romantis, dan mode kustomisasi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
